@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Timetable Maker - Tạo thời khóa biểu</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+        }
+
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+
+            body {
+                background: white !important;
+            }
+
+            main {
+                max-width: 100% !important;
+            }
+
+            .schedule-card {
+                break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+
+<body class="bg-slate-50 min-h-screen text-slate-800">
+    <header class="bg-white border-b">
+        <div class="max-w-6xl mx-auto px-5 py-5">
+            <h1 class="text-2xl font-bold text-blue-600">📅 Timetable Maker</h1>
+            <p class="text-slate-500 mt-1">Tạo và quản lý thời khóa biểu học tập của bạn</p>
+        </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-5 py-8">
+        <section class="bg-white rounded-2xl shadow-sm border p-6 mb-7 no-print">
+            <h2 class="text-xl font-bold mb-5" id="formTitle">Thêm lịch học mới</h2>
+
+            <form id="scheduleForm" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-sm font-medium mb-2">Tên môn học</label>
+                    <input id="subject" type="text" required placeholder="Ví dụ: Lập trình Java"
+                        class="w-full border rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-blue-400">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium mb-2">Thứ</label>
+                    <select id="day" required class="w-full border rounded-lg px-4 py-3 bg-white">
+                        <option value="1">Thứ 2</option>
+                        <option value="2">Thứ 3</option>
+                        <option value="3">Thứ 4</option>
+                        <option value="4">Thứ 5</option>
+                        <option value="5">Thứ 6</option>
+                        <option value="6">Thứ 7</option>
+                        <option value="0">Chủ nhật</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium mb-2">Phòng học</label>
+                    <input id="room" type="text" placeholder="Ví dụ: P.202"
+                        class="w-full border rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-blue-400">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium mb-2">Giờ bắt đầu</label>
+                    <input id="startTime" type="time" required class="w-full border rounded-lg px-4 py-3">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium mb-2">Giờ kết thúc</label>
+                    <input id="endTime" type="time" required class="w-full border rounded-lg px-4 py-3">
+                </div>
+
+                <div class="flex items-end gap-2">
+                    <button type="submit" id="submitBtn"
+                        class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg px-5 py-3">
+                        + Thêm lịch học
+                    </button>
+                    <button type="button" id="cancelBtn"
+                        class="hidden bg-slate-200 hover:bg-slate-300 rounded-lg px-4 py-3">
+                        Hủy
+                    </button>
+                </div>
+            </form>
+            <p id="message" class="text-sm mt-3"></p>
+        </section>
+
+        <section class="flex flex-wrap justify-between items-center gap-3 mb-5">
+            <div>
+                <h2 class="text-xl font-bold">Thời khóa biểu hàng tuần</h2>
+                <p class="text-sm text-slate-500 mt-1">Lịch học từ thứ 2 đến chủ nhật</p>
+            </div>
+            <div class="flex gap-2 no-print">
+                <button onclick="window.print()"
+                    class="bg-white border hover:bg-slate-100 rounded-lg px-4 py-2 text-sm font-medium">
+                    🖨️ In thời khóa biểu
+                </button>
+                <button id="clearBtn"
+                    class="bg-red-50 text-red-600 hover:bg-red-100 rounded-lg px-4 py-2 text-sm font-medium">
+                    Xóa tất cả
+                </button>
+            </div>
+        </section>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4" id="scheduleList"></div>
+
+        <div id="emptyState" class="hidden bg-white border border-dashed rounded-2xl p-10 text-center">
+            <div class="text-4xl mb-3">📚</div>
+            <h3 class="font-semibold text-lg">Chưa có lịch học nào</h3>
+            <p class="text-slate-500 text-sm mt-1">Hãy thêm lịch học đầu tiên của bạn nhé!</p>
+        </div>
+    </main>
+
+    <footer class="text-center text-sm text-slate-400 py-8">
+        Timetable Maker © 2026 - Công cụ tạo thời khóa biểu trực tuyến
+    </footer>
+
+    <script>
+        const days = [
+            {value: "1", name: "Thứ 2"},
+            {value: "2", name: "Thứ 3"},
+            {value: "3", name: "Thứ 4"},
+            {value: "4", name: "Thứ 5"},
+            {value: "5", name: "Thứ 6"},
+            {value: "6", name: "Thứ 7"},
+            {value: "0", name: "Chủ nhật"}
+        ];
+
+        let schedules = JSON.parse(localStorage.getItem("timetableSchedules") || "[]");
+        let editingId = null;
+
+        const form = document.getElementById("scheduleForm");
+        const subjectInput = document.getElementById("subject");
+        const dayInput = document.getElementById("day");
+        const roomInput = document.getElementById("room");
+        const startInput = document.getElementById("startTime");
+        const endInput = document.getElementById("endTime");
+        const message = document.getElementById("message");
+
+        function saveSchedules() {
+            localStorage.setItem("timetableSchedules", JSON.stringify(schedules));
+        }
+
+        function renderSchedules() {
+            const container = document.getElementById("scheduleList");
+            const emptyState = document.getElementById("emptyState");
+            container.innerHTML = "";
+
+            if (schedules.length === 0) {
+                emptyState.classList.remove("hidden");
+                return;
+            }
+
+            emptyState.classList.add("hidden");
+
+            days.forEach(day => {
+                const daySchedules = schedules
+                    .filter(item => item.day === day.value)
+                    .sort((a, b) => a.startTime.localeCompare(b.startTime));
+
+                const card = document.createElement("div");
+                card.className = "schedule-card bg-white border rounded-2xl shadow-sm overflow-hidden";
+
+                const heading = document.createElement("div");
+                heading.className = "bg-blue-600 text-white px-4 py-3 font-semibold";
+                heading.textContent = day.name + " (" + daySchedules.length + " buổi)";
+                card.appendChild(heading);
+
+                const content = document.createElement("div");
+                content.className = "p-4 space-y-3";
+
+                if (daySchedules.length === 0) {
+                    const empty = document.createElement("p");
+                    empty.className = "text-sm text-slate-400 text-center py-4";
+                    empty.textContent = "Chưa có lịch học";
+                    content.appendChild(empty);
+                }
+
+                daySchedules.forEach(item => {
+                    const entry = document.createElement("div");
+                    entry.className = "bg-blue-50 rounded-xl p-3";
+
+                    const name = document.createElement("h3");
+                    name.className = "font-semibold text-blue-800 break-words";
+                    name.textContent = item.subject;
+
+                    const time = document.createElement("p");
+                    time.className = "text-sm text-slate-600 mt-2";
+                    time.textContent = "🕒 " + item.startTime + " - " + item.endTime;
+
+                    const room = document.createElement("p");
+                    room.className = "text-sm text-slate-500 mt-1";
+                    room.textContent = "📍 " + (item.room || "Chưa có phòng học");
+
+                    const actions = document.createElement("div");
+                    actions.className = "flex gap-2 mt-3 no-print";
+
+                    const editBtn = document.createElement("button");
+                    editBtn.className = "text-xs bg-white border rounded-md px-3 py-2 hover:bg-slate-100";
+                    editBtn.textContent = "Sửa";
+                    editBtn.addEventListener("click", () => editSchedule(item.id));
+
+                    const deleteBtn = document.createElement("button");
+                    deleteBtn.className = "text-xs bg-red-50 text-red-600 rounded-md px-3 py-2 hover:bg-red-100";
+                    deleteBtn.textContent = "Xóa";
+                    deleteBtn.addEventListener("click", () => deleteSchedule(item.id));
+
+                    actions.append(editBtn, deleteBtn);
+                    entry.append(name, time, room, actions);
+                    content.appendChild(entry);
+                });
+
+                card.appendChild(content);
+                container.appendChild(card);
+            });
+        }
+
+        form.addEventListener("submit", function (event) {
+            event.preventDefault();
+
+            const subject = subjectInput.value.trim();
+            const day = dayInput.value;
+            const room = roomInput.value.trim();
+            const startTime = startInput.value;
+            const endTime = endInput.value;
+
+            if (startTime >= endTime) {
+                message.textContent = "Giờ kết thúc phải sau giờ bắt đầu.";
+                message.className = "text-sm mt-3 text-red-600";
+                return;
+            }
+
+            const duplicated = schedules.some(item =>
+                item.id !== editingId &&
+                item.day === day &&
+                startTime < item.endTime &&
+                endTime > item.startTime
+            );
+
+            if (duplicated) {
+                message.textContent = "Lịch học bị trùng giờ với một lịch khác trong ngày.";
+                message.className = "text-sm mt-3 text-red-600";
+                return;
+            }
+
+            if (editingId !== null) {
+                schedules = schedules.map(item =>
+                    item.id === editingId
+                        ? {id: editingId, subject, day, room, startTime, endTime}
+                        : item
+                );
+                message.textContent = "Cập nhật lịch học thành công!";
+            } else {
+                schedules.push({
+                    id: Date.now().toString(),
+                    subject,
+                    day,
+                    room,
+                    startTime,
+                    endTime
+                });
+                message.textContent = "Thêm lịch học thành công!";
+            }
+
+            message.className = "text-sm mt-3 text-green-600";
+            saveSchedules();
+            renderSchedules();
+            resetForm();
+        });
+
+        function editSchedule(id) {
+            const item = schedules.find(schedule => schedule.id === id);
+            if (!item) return;
+
+            editingId = id;
+            subjectInput.value = item.subject;
+            dayInput.value = item.day;
+            roomInput.value = item.room;
+            startInput.value = item.startTime;
+            endInput.value = item.endTime;
+
+            document.getElementById("formTitle").textContent = "Chỉnh sửa lịch học";
+            document.getElementById("submitBtn").textContent = "Lưu thay đổi";
+            document.getElementById("cancelBtn").classList.remove("hidden");
+            message.textContent = "";
+            window.scrollTo({top: 0, behavior: "smooth"});
+        }
+
+        function deleteSchedule(id) {
+            if (!confirm("Bạn có chắc muốn xóa lịch học này không?")) return;
+
+            schedules = schedules.filter(item => item.id !== id);
+            saveSchedules();
+            renderSchedules();
+
+            if (editingId === id) resetForm();
+        }
+
+        function resetForm() {
+            form.reset();
+            editingId = null;
+            document.getElementById("formTitle").textContent = "Thêm lịch học mới";
+            document.getElementById("submitBtn").textContent = "+ Thêm lịch học";
+            document.getElementById("cancelBtn").classList.add("hidden");
+        }
+
+        document.getElementById("cancelBtn").addEventListener("click", resetForm);
+
+        document.getElementById("clearBtn").addEventListener("click", () => {
+            if (!schedules.length) {
+                alert("Chưa có lịch học để xóa.");
+                return;
+            }
+
+            if (!confirm("Bạn có chắc muốn xóa toàn bộ thời khóa biểu?")) return;
+
+            schedules = [];
+            saveSchedules();
+            renderSchedules();
+            resetForm();
+            message.textContent = "Đã xóa toàn bộ thời khóa biểu.";
+            message.className = "text-sm mt-3 text-green-600";
+        });
+
+        renderSchedules();
+    </script>
+</body>
+
+</html>
